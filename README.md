@@ -6,7 +6,7 @@ Conta quantos pixels de cada cor existem em uma imagem e ajuda a encontrar texto
 
 1. Nesta página do GitHub, abra o arquivo `index.html` e clique em **Download raw file** (ícone de seta para baixo).
 2. Dê dois cliques no arquivo baixado. Ele abre no seu navegador.
-3. Clique em **Usar exemplo** para testar, ou em **Escolher imagem** para usar a sua (BMP, PNG, JPG…).
+3. Clique em um dos exemplos para testar (cada um esconde uma mensagem), ou em **Escolher imagem** para usar a sua (BMP, PNG, JPG…).
 
 A contagem de cores aparece na hora. Para procurar um texto escondido:
 

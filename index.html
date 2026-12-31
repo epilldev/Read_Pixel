@@ -33,6 +33,7 @@
   #soltar { margin: 24px 0 12px; padding: 32px 20px; border: 2px dashed var(--linha); border-radius: 10px; background: var(--painel); text-align: center; }
   #soltar.ativo { border-color: var(--acao); }
   #soltar .acoes { justify-content: center; }
+  #titulo-exemplos { margin: 20px 0 8px; }
   #aviso { color: var(--erro); }
   .grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; margin-top: 20px; align-items: start; }
   .painel { background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; padding: 20px; }
@@ -59,8 +60,9 @@
     <p>Arraste uma imagem para cá (BMP, PNG, JPG…) ou:</p>
     <div class="acoes">
       <button class="principal" id="escolher">Escolher imagem</button>
-      <button id="exemplo">Usar exemplo</button>
     </div>
+    <p class="suave" id="titulo-exemplos">Ou teste com um exemplo. Cada um esconde uma mensagem diferente:</p>
+    <div class="acoes" id="exemplos" role="group" aria-labelledby="titulo-exemplos"></div>
     <input type="file" id="arquivo" accept=".bmp,image/*" hidden>
   </section>
   <p class="suave">Sua imagem não é enviada a lugar nenhum: tudo acontece no seu navegador.</p>
@@ -292,21 +294,34 @@ $('csv').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 };
 
-$('exemplo').onclick = () => {
-  // Texto em um verde a 1 nível de distância do fundo: invisível a olho nu.
+const EXEMPLOS = [
+  { linhas: ['MENSAGEM', 'SECRETA'], fundo: [40, 140, 90] },
+  { linhas: ['BOM DIA', 'BRASIL'], fundo: [40, 90, 170] },
+  { linhas: ['CAFÉ COM', 'PÃO DE QUEIJO'], fundo: [150, 90, 50] },
+  { linhas: ['PARABÉNS', 'VOCÊ CONSEGUIU'], fundo: [120, 60, 140] }
+];
+
+function abrirExemplo({ linhas, fundo: [r, g, b] }, nome) {
+  // O texto fica a 1 nível de verde de distância do fundo: invisível a olho nu.
   const c = document.createElement('canvas');
   c.width = 800;
   c.height = 300;
   const x = c.getContext('2d');
   x.font = 'bold 64px Arial, sans-serif';
   x.textAlign = 'center';
-  x.fillText('MENSAGEM', 400, 130);
-  x.fillText('SECRETA', 400, 220);
+  linhas.forEach((linha, i) => x.fillText(linha, 400, 130 + i * 90));
   const img = x.getImageData(0, 0, 800, 300);
-  for (let i = 0; i < img.data.length; i += 4) img.data.set([40, img.data[i + 3] > 127 ? 141 : 140, 90, 255], i);
+  for (let i = 0; i < img.data.length; i += 4) img.data.set([r, img.data[i + 3] > 127 ? g + 1 : g, b, 255], i);
   x.putImageData(img, 0, 0);
-  c.toBlob(b => abrir(new File([b], 'exemplo.png', { type: 'image/png' })));
-};
+  c.toBlob(blob => abrir(new File([blob], nome, { type: 'image/png' })));
+}
+
+$('exemplos').append(...EXEMPLOS.map((exemplo, i) => {
+  const botao = document.createElement('button');
+  botao.textContent = `Exemplo ${i + 1}`;
+  botao.onclick = () => abrirExemplo(exemplo, `exemplo-${i + 1}.png`);
+  return botao;
+}));
 
 $('escolher').onclick = () => $('arquivo').click();
 $('arquivo').onchange = e => {
