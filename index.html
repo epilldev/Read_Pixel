@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read Pixel</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fundo: light-dark(#f4f5f2, #161a18);
+    --painel: light-dark(#ffffff, #1f2522);
+    --texto: light-dark(#1b211e, #e8ece9);
+    --suave: light-dark(#59635d, #a3aea7);
+    --linha: light-dark(#d5dad6, #37403b);
+    --acao: light-dark(#17694a, #6fd0a5);
+    --sobre-acao: light-dark(#ffffff, #10201a);
+    --erro: light-dark(#a3271c, #ff9d92);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { margin: 0; font-size: 1.9rem; }
+  h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  p { margin: 0 0 12px; }
+  .suave { color: var(--suave); font-size: .92rem; }
+  button { font: inherit; padding: 9px 16px; border-radius: 6px; border: 1px solid var(--linha); background: var(--painel); color: var(--texto); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--acao); }
+  button:disabled { opacity: .55; cursor: default; }
+  button.principal, button[aria-pressed="true"] { background: var(--acao); color: var(--sobre-acao); border-color: var(--acao); }
+  :focus-visible { outline: 3px solid var(--acao); outline-offset: 2px; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+  #soltar { margin: 24px 0 12px; padding: 32px 20px; border: 2px dashed var(--linha); border-radius: 10px; background: var(--painel); text-align: center; }
+  #soltar.ativo { border-color: var(--acao); }
+  #soltar .acoes { justify-content: center; }
+  #aviso { color: var(--erro); }
+  .grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; margin-top: 20px; align-items: start; }
+  .painel { background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; padding: 20px; }
+  .painel + .painel { margin-top: 20px; }
+  .moldura { margin: 14px 0; border: 1px solid var(--linha); background: #808080; text-align: center; }
+  canvas { display: block; max-width: 100%; max-height: 60vh; margin: auto; }
+  .rolagem { max-height: 430px; overflow: auto; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: .85rem; color: var(--suave); position: sticky; top: 0; background: var(--painel); }
+  th, td { padding: 5px 6px; border-bottom: 1px solid var(--linha); }
+  th.num, td.num { text-align: right; }
+  .cor { display: flex; align-items: center; gap: 8px; padding: 3px 8px; font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
+  .amostra { width: 18px; height: 18px; border: 1px solid var(--linha); border-radius: 3px; flex: none; }
+  #texto { width: 100%; min-height: 120px; margin: 12px 0; padding: 10px; font: 1rem/1.5 ui-monospace, Consolas, monospace; color: var(--texto); background: var(--fundo); border: 1px solid var(--linha); border-radius: 6px; resize: vertical; }
+  @media (max-width: 760px) { .grade { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Read Pixel</h1>
+  <p class="suave">Conte os pixels de cada cor e descubra textos escondidos em uma imagem.</p>
+
+  <section id="soltar" aria-label="Escolher imagem">
+    <p>Arraste uma imagem para cá (BMP, PNG, JPG…) ou:</p>
+    <div class="acoes">
+      <button class="principal" id="escolher">Escolher imagem</button>
+      <button id="exemplo">Usar exemplo</button>
+    </div>
+    <input type="file" id="arquivo" accept=".bmp,image/*" hidden>
+  </section>
+  <p class="suave">Sua imagem não é enviada a lugar nenhum: tudo acontece no seu navegador.</p>
+  <p id="aviso" role="alert"></p>
+
+  <div class="grade" id="resultado" hidden>
+    <div>
+      <section class="painel">
+        <h2 id="nome"></h2>
+        <div class="acoes" role="group" aria-label="Modo de visualização">
+          <button data-modo="original">Original</button>
+          <button data-modo="bits">Realçar diferenças mínimas</button>
+        </div>
+        <div class="moldura"><canvas id="tela" role="img" aria-label="Imagem analisada"></canvas></div>
+        <p class="suave" id="legenda" aria-live="polite"></p>
+      </section>
+      <section class="painel">
+        <h2>Ler o texto</h2>
+        <p class="suave">Lê o que está aparecendo na imagem acima. Precisa de internet; a primeira leitura demora mais.</p>
+        <button class="principal" id="ler">Ler texto da imagem</button>
+        <p class="suave" id="progresso" role="status"></p>
+        <textarea id="texto" aria-label="Texto encontrado" hidden></textarea>
+        <button id="copiar" hidden>Copiar texto</button>
+      </section>
+    </div>
+    <section class="painel">
+      <h2>Pixels por cor</h2>
+      <p id="resumo"></p>
+      <p class="suave">Clique em uma cor para ver só ela. É assim que textos escondidos aparecem.</p>
+      <div class="rolagem">
+        <table>
+          <thead><tr><th>Cor</th><th class="num">Pixels</th><th class="num">%</th></tr></thead>
+          <tbody id="cores"></tbody>
+        </table>
+      </div>
+      <p class="suave" id="corte"></p>
+      <button id="csv">Baixar lista completa (CSV)</button>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const LIMITE_TABELA = 200;
+const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+const TESSERACT_HASH = 'sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM';
+
+const tela = $('tela');
+const ctx = tela.getContext('2d', { willReadFrequently: true });
+let pixels = null;   // ImageData original
+let cores = [];      // [{ cor: 0xRRGGBB, total }], da mais comum para a menos comum
+let nomeArquivo = '';
+let versao = 0;      // muda a cada imagem ou visualização, para descartar leituras antigas
+let carga = 0;       // muda a cada pedido de abertura, para valer sempre o último
+
+const numero = n => n.toLocaleString('pt-BR');
+const hex = cor => '#' + cor.toString(16).padStart(6, '0').toUpperCase();
+const rgb = cor => [cor >> 16, (cor >> 8) & 255, cor & 255];
+
+function contarCores({ data }) {
+  const totais = new Uint32Array(1 << 24);
+  for (let i = 0; i < data.length; i += 4) totais[data[i] << 16 | data[i + 1] << 8 | data[i + 2]]++;
+  const lista = [];
+  for (let cor = 0; cor < totais.length; cor++) if (totais[cor]) lista.push({ cor, total: totais[cor] });
+  return lista.sort((a, b) => b.total - a.total);
+}
+
+async function abrir(arquivo) {
+  const pedido = ++carga;
+  $('aviso').textContent = '';
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(arquivo, { colorSpaceConversion: 'none' });
+  } catch {
+    if (pedido === carga) $('aviso').textContent = 'Não consegui abrir esse arquivo. Confira se é uma imagem válida (BMP, PNG ou JPG).';
+    return;
+  }
+  if (pedido !== carga) return bitmap.close();
+  const { width, height } = bitmap;
+  const area = document.createElement('canvas');
+  area.width = width;
+  area.height = height;
+  let novos;
+  try {
+    const c = area.getContext('2d', { willReadFrequently: true });
+    c.fillStyle = '#fff'; // partes transparentes contam como branco
+    c.fillRect(0, 0, width, height);
+    c.drawImage(bitmap, 0, 0);
+    novos = c.getImageData(0, 0, width, height);
+  } catch {
+    $('aviso').textContent = 'Essa imagem é grande demais para o navegador. Tente uma versão menor.';
+    return;
+  } finally {
+    bitmap.close();
+  }
+  pixels = novos;
+  nomeArquivo = arquivo.name;
+  cores = contarCores(pixels);
+  tela.width = width;
+  tela.height = height;
+  mostrarResultado();
+}
+
+function mostrarResultado() {
+  const total = pixels.width * pixels.height;
+  $('nome').textContent = nomeArquivo;
+  $('resumo').textContent = `${numero(pixels.width)} × ${numero(pixels.height)} = ${numero(total)} pixels, ${numero(cores.length)} ${cores.length === 1 ? 'cor' : 'cores'}.`;
+  $('cores').replaceChildren(...cores.slice(0, LIMITE_TABELA).map(({ cor, total: n }) => {
+    const linha = document.createElement('tr');
+    const botao = document.createElement('button');
+    const amostra = document.createElement('span');
+    botao.className = 'cor';
+    botao.dataset.cor = cor;
+    botao.title = `RGB(${rgb(cor).join(', ')})`;
+    amostra.className = 'amostra';
+    amostra.style.background = hex(cor);
+    botao.append(amostra, hex(cor));
+    botao.onclick = () => visualizar('cor', cor);
+    linha.insertCell().append(botao);
+    for (const valor of [numero(n), (n / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })]) {
+      const celula = linha.insertCell();
+      celula.className = 'num';
+      celula.textContent = valor;
+    }
+    return linha;
+  }));
+  $('corte').textContent = cores.length > LIMITE_TABELA ? `Mostrando as ${LIMITE_TABELA} cores mais comuns. O CSV traz todas.` : '';
+  $('resultado').hidden = false;
+  visualizar('original');
+}
+
+function visualizar(modo, escolhida) {
+  versao++;
+  const saida = new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height);
+  const d = saida.data;
+  if (modo === 'cor') {
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = d[i + 1] = d[i + 2] = (d[i] << 16 | d[i + 1] << 8 | d[i + 2]) === escolhida ? 0 : 255;
+    }
+  } else if (modo === 'bits') {
+    // Só o último bit de cada canal: diferenças de 1 nível viram contraste total.
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] & 1) * 255;
+  }
+  ctx.putImageData(saida, 0, 0);
+  $('legenda').textContent = {
+    original: 'Imagem original.',
+    bits: 'Cores quase iguais aparecem com contraste máximo.',
+    cor: `Em preto: os pixels ${escolhida === undefined ? '' : hex(escolhida)}. O resto está em branco.`
+  }[modo];
+  document.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === modo));
+  document.querySelectorAll('[data-cor]').forEach(b => b.setAttribute('aria-pressed', modo === 'cor' && +b.dataset.cor === escolhida));
+  $('texto').hidden = $('copiar').hidden = true;
+  $('progresso').textContent = '';
+}
+
+let biblioteca;
+function carregarTesseract() {
+  return biblioteca ??= new Promise((ok, falha) => {
+    const s = document.createElement('script');
+    Object.assign(s, { src: TESSERACT, integrity: TESSERACT_HASH, crossOrigin: 'anonymous', onload: ok });
+    s.onerror = () => { biblioteca = undefined; s.remove(); falha(new Error('sem acesso ao leitor')); };
+    document.head.append(s);
+  });
+}
+
+let leitor;
+function obterLeitor() {
+  return leitor ??= carregarTesseract()
+    .then(() => Tesseract.createWorker(['por', 'eng'], 1, {
+      logger: m => {
+        if (m.status === 'recognizing text' && $('ler').disabled) $('progresso').textContent = `Lendo… ${Math.round(m.progress * 100)}%`;
+      }
+    }))
+    .catch(erro => { leitor = undefined; throw erro; });
+}
+
+function telaParaLeitura() {
+  // O OCR erra muito com letras pequenas, então imagens pequenas são ampliadas.
+  const escala = Math.max(1, Math.min(4, 1600 / Math.max(tela.width, tela.height)));
+  const c = document.createElement('canvas');
+  c.width = Math.round(tela.width * escala);
+  c.height = Math.round(tela.height * escala);
+  const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(tela, 0, 0, c.width, c.height);
+  return c;
+}
+
+$('ler').onclick = async () => {
+  const pedida = versao;
+  const imagem = telaParaLeitura();
+  $('ler').disabled = true;
+  $('texto').hidden = $('copiar').hidden = true;
+  $('progresso').textContent = 'Preparando o leitor…';
+  try {
+    const { data } = await (await obterLeitor()).recognize(imagem);
+    if (pedida !== versao) { $('progresso').textContent = ''; return; }
+    const texto = data.text.trim();
+    const dica = 'Clique em outra cor da lista ou em “Realçar diferenças mínimas” e tente de novo.';
+    $('progresso').textContent = !texto ? `Nenhum texto encontrado. ${dica}`
+      : data.confidence < 60 ? `Leitura pouco confiável. ${dica}`
+      : 'Texto encontrado:';
+    $('texto').value = texto;
+    $('texto').hidden = $('copiar').hidden = !texto;
+  } catch (erro) {
+    console.error(erro);
+    $('progresso').textContent = 'Não foi possível ler o texto. Verifique sua internet e tente de novo.';
+  } finally {
+    $('ler').disabled = false;
+  }
+};
+
+$('copiar').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('texto').value);
+    $('progresso').textContent = 'Texto copiado.';
+  } catch {
+    $('texto').select();
+    $('progresso').textContent = 'Texto selecionado: pressione Ctrl+C para copiar.';
+  }
+};
+
+$('csv').onclick = () => {
+  const linhas = cores.map(({ cor, total }) => [hex(cor), ...rgb(cor), total].join(';'));
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\uFEFFcor;r;g;b;pixels\r\n' + linhas.join('\r\n')], { type: 'text/csv' }));
+  link.download = nomeArquivo.replace(/\.[^.]*$/, '') + '-cores.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+
+$('exemplo').onclick = () => {
+  // Texto em um verde a 1 nível de distância do fundo: invisível a olho nu.
+  const c = document.createElement('canvas');
+  c.width = 800;
+  c.height = 300;
+  const x = c.getContext('2d');
+  x.font = 'bold 64px Arial, sans-serif';
+  x.textAlign = 'center';
+  x.fillText('MENSAGEM', 400, 130);
+  x.fillText('SECRETA', 400, 220);
+  const img = x.getImageData(0, 0, 800, 300);
+  for (let i = 0; i < img.data.length; i += 4) img.data.set([40, img.data[i + 3] > 127 ? 141 : 140, 90, 255], i);
+  x.putImageData(img, 0, 0);
+  c.toBlob(b => abrir(new File([b], 'exemplo.png', { type: 'image/png' })));
+};
+
+$('escolher').onclick = () => $('arquivo').click();
+$('arquivo').onchange = e => {
+  if (e.target.files[0]) abrir(e.target.files[0]);
+  e.target.value = '';
+};
+document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => visualizar(b.dataset.modo));
+
+// Aceita soltar em qualquer lugar da página, para o navegador não abrir o arquivo.
+addEventListener('dragover', e => { e.preventDefault(); $('soltar').classList.add('ativo'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('soltar').classList.remove('ativo'); });
+addEventListener('drop', e => {
+  e.preventDefault();
+  $('soltar').classList.remove('ativo');
+  if (e.dataTransfer.files[0]) abrir(e.dataTransfer.files[0]);
+});
+</script>
+</body>
+</html>

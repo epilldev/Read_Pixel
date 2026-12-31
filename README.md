@@ -1,75 +1,43 @@
-# Read Pixel - OCR e Processamento de Imagens BMP
+# Read Pixel
 
-Projeto experimental desenvolvido em Python para leitura de imagens BMP, análise de pixels RGB e extração de texto utilizando OCR com Tesseract.
+Conta quantos pixels de cada cor existem em uma imagem e ajuda a encontrar textos escondidos nela.
 
----
+## Como usar (sem instalar nada)
 
-## Stack Utilizada
+1. Nesta página do GitHub, abra o arquivo `index.html` e clique em **Download raw file** (ícone de seta para baixo).
+2. Dê dois cliques no arquivo baixado. Ele abre no seu navegador.
+3. Clique em **Usar exemplo** para testar, ou em **Escolher imagem** para usar a sua (BMP, PNG, JPG…).
 
-* Python 3
-* Pytesseract
-* Tesseract OCR
-* Pillow (PIL)
-* NumPy
-* Tkinter
+A contagem de cores aparece na hora. Para procurar um texto escondido:
 
----
+1. Clique em uma cor da lista para ver só os pixels dela, ou em **Realçar diferenças mínimas**.
+2. Quando o texto aparecer, clique em **Ler texto da imagem**.
 
-## Conceitos Aplicados
+Sua imagem não sai do seu computador. A internet só é usada para baixar o leitor de texto; a contagem e a visualização funcionam sem conexão. Use uma versão atual do Chrome, Edge, Firefox ou Safari.
 
-* OCR (Optical Character Recognition)
-* Processamento de Imagens
-* Manipulação de Pixels RGB
-* Conversão de Imagens para Arrays NumPy
-* Automação de Leitura de Texto em Imagens BMP
+### Dúvidas comuns
 
----
+| Problema | O que fazer |
+| --- | --- |
+| "Nenhum texto encontrado" | Clique em outra cor ou em **Realçar diferenças mínimas** e leia de novo. |
+| O texto saiu com erros | O reconhecimento não é perfeito. Imagens nítidas e com letras maiores funcionam melhor. |
+| A leitura não começa | Verifique a internet: o leitor é baixado no primeiro uso. |
+| Uma foto mostra milhares de cores | É normal em fotos e JPG. O botão **Baixar lista completa (CSV)** traz todas. |
 
-## Funcionalidades
+## Versão em Python (opcional)
 
-* Leitura de imagens BMP
-* Análise de pixels RGB
-* Extração de texto via OCR
-* Seleção dinâmica de arquivos
-* Conversão de imagem para estrutura NumPy
+Faz a contagem e a leitura de texto pelo terminal. Requer Python 3 e, para ler textos, o [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki).
 
----
-
-## Execução
-
-Instalação das dependências:
-
-```bash id="jlwm4p"
-pip install pytesseract pillow numpy
+```bash
+pip install -r requirements.txt
+python main.py imagem.bmp
 ```
 
-Execução:
+Sem informar a imagem, o programa abre uma janela para escolher o arquivo.
 
-```bash id="2jlwm4"
-python main.py
-```
+## Sobre o projeto
 
----
+Nasceu como teste técnico de uma vaga de estágio: ler uma imagem BMP, contar os pixels de cada cor e descobrir a mensagem secreta.
 
-## Dependência Externa
-
-Necessário instalar o Tesseract OCR:
-
-https://github.com/UB-Mannheim/tesseract/wiki
-
-Exemplo de configuração no Windows:
-
-```python id="3jlwm4"
-tesse.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
-```
-
----
-
-## Objetivo
-
-Projeto desenvolvido para estudos de:
-
-* OCR
-* Processamento de Imagens
-* Manipulação de Pixels
-* Automação com Python
+- `index.html`: a interface completa, em HTML, CSS e JavaScript, com [Tesseract.js](https://github.com/naptha/tesseract.js) para o OCR.
+- `main.py`: a versão em Python, com Pillow e pytesseract.
